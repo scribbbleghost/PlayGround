@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Chroma Frequency</title>
+  <style>
+    :root { --accent:#ff7a59; --bg:#090c19; --ink:#f8f7f2; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; }
+    body { background:var(--bg); color:var(--ink); font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    canvas { position:fixed; inset:0; width:100%; height:100%; }
+    .shell { position:relative; z-index:2; height:100%; display:grid; grid-template-rows:auto 1fr auto; pointer-events:none; }
+    header { height:86px; display:flex; align-items:center; justify-content:space-between; padding:0 42px; border-bottom:1px solid rgba(255,255,255,.09); }
+    .brand { display:flex; align-items:center; gap:12px; font-size:15px; letter-spacing:.22em; text-transform:uppercase; font-weight:750; }
+    .mark { width:28px; height:28px; border:1px solid rgba(255,255,255,.55); border-radius:50%; position:relative; }
+    .mark:before,.mark:after { content:""; position:absolute; border-radius:50%; border:1px solid var(--accent); }
+    .mark:before { inset:6px -4px 6px 7px; } .mark:after { inset:7px 7px -4px -4px; }
+    .status { display:flex; align-items:center; gap:9px; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:rgba(255,255,255,.66); }
+    .status i { width:7px; height:7px; border-radius:50%; background:#66e3a4; box-shadow:0 0 16px #66e3a4; }
+    main { position:relative; display:flex; align-items:center; justify-content:center; }
+    .orb-wrap { position:absolute; width:min(56vw,620px); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; filter:saturate(.95); }
+    .orb-wrap:before { content:""; position:absolute; inset:-1%; border-radius:50%; background:radial-gradient(circle at 50% 48%, transparent 0 43%, rgba(255,255,255,.05) 43.2%, transparent 43.7%); }
+    .orb { width:74%; aspect-ratio:1; border-radius:50%; position:relative; display:grid; place-items:center; background:radial-gradient(circle at 38% 32%, rgba(255,255,255,.27), transparent 10%), radial-gradient(circle at 50% 55%, var(--accent) 0 7%, color-mix(in srgb,var(--accent),#4b1bb7 42%) 38%, rgba(10,10,22,.92) 72%); box-shadow:0 0 80px color-mix(in srgb,var(--accent),transparent 58%), inset 0 0 60px rgba(255,255,255,.09); transition:background .8s,box-shadow .8s; }
+    .orb:after { content:""; position:absolute; inset:-7%; border-radius:50%; border:1px solid rgba(255,255,255,.12); }
+    .readout { text-align:center; position:relative; z-index:2; text-shadow:0 2px 24px rgba(0,0,0,.35); }
+    .readout .hz { font-size:clamp(54px,7vw,96px); line-height:.82; letter-spacing:-.07em; font-weight:320; }
+    .readout .hz small { font-size:16px; letter-spacing:.08em; margin-left:8px; opacity:.72; }
+    .readout .label { margin-top:18px; font-size:11px; letter-spacing:.38em; text-transform:uppercase; opacity:.72; }
+    .left-panel { position:absolute; left:42px; top:50%; transform:translateY(-50%); pointer-events:auto; width:210px; }
+    .eyebrow { font-size:10px; letter-spacing:.22em; text-transform:uppercase; opacity:.48; margin-bottom:13px; }
+    .presets { display:grid; gap:7px; }
+    .preset { border:0; color:rgba(255,255,255,.72); background:transparent; height:44px; padding:0 12px; display:flex; align-items:center; justify-content:space-between; border-left:1px solid rgba(255,255,255,.15); font:600 12px/1 Inter,sans-serif; letter-spacing:.05em; cursor:pointer; transition:.25s; pointer-events:auto; }
+    .preset span { font-size:10px; opacity:.5; } .preset strong { font-weight:650; }
+    .preset:hover { color:#fff; background:linear-gradient(90deg,rgba(255,255,255,.07),transparent); }
+    .preset.active { color:#fff; border-left:2px solid var(--accent); background:linear-gradient(90deg,color-mix(in srgb,var(--accent),transparent 82%),transparent); }
+    .right-panel { position:absolute; right:42px; top:50%; transform:translateY(-50%); width:180px; pointer-events:auto; }
+    .dial-row { display:flex; align-items:end; justify-content:space-between; margin:18px 0 10px; }
+    .dial-row strong { font-size:28px; font-weight:350; }.dial-row small { opacity:.55; font-size:10px; letter-spacing:.12em; }
+    input[type=range] { width:100%; height:3px; appearance:none; background:rgba(255,255,255,.16); border-radius:2px; outline:none; }
+    input[type=range]::-webkit-slider-thumb { appearance:none; width:13px; height:13px; border-radius:50%; background:#fff; box-shadow:0 0 14px rgba(255,255,255,.5); cursor:pointer; }
+    .freq-track { margin-top:22px; }
+    footer { min-height:100px; border-top:1px solid rgba(255,255,255,.09); display:flex; align-items:center; justify-content:center; gap:18px; pointer-events:auto; }
+    .play { width:60px; height:60px; border-radius:50%; border:1px solid rgba(255,255,255,.32); background:rgba(255,255,255,.06); color:#fff; cursor:pointer; display:grid; place-items:center; backdrop-filter:blur(12px); transition:.25s; pointer-events:auto; }
+    .play:hover { transform:scale(1.04); border-color:var(--accent); }.play svg { width:20px; height:20px; fill:currentColor; }
+    .footer-copy { width:180px; }.footer-copy strong { display:block; font-size:11px; letter-spacing:.12em; text-transform:uppercase; }.footer-copy span { display:block; margin-top:6px; font-size:10px; color:rgba(255,255,255,.48); }
+    .pause-icon { display:none; }.playing .play-icon { display:none; }.playing .pause-icon { display:block; }
+    @media(max-width:800px) { header { height:68px; padding:0 20px; }.status { display:none; }.left-panel { left:16px; top:auto; bottom:105px; transform:none; width:calc(100% - 32px); }.presets { grid-template-columns:repeat(5,1fr); gap:3px; }.preset { height:42px; padding:0 5px; justify-content:center; border-left:0; border-bottom:1px solid rgba(255,255,255,.12); font-size:10px; }.preset span { display:none; }.preset.active { border-left:0; border-bottom:2px solid var(--accent); }.right-panel { right:16px; top:82px; width:150px; }.orb-wrap { width:82vw; }.footer-copy { display:none; }footer { min-height:78px; }.play { width:52px; height:52px; }.readout .hz { font-size:58px; }.dial-row { margin-top:10px; }.freq-track { margin-top:10px; } }
+  </style>
+</head>
+<body>
+<canvas id="field"></canvas>
+<div class="shell" id="shell">
+  <header><div class="brand"><div class="mark"></div>Chroma</div><div class="status"><i></i><span id="statusText">System ready</span></div></header>
+  <main>
+    <aside class="left-panel"><div class="eyebrow">State / Choose</div><div class="presets" id="presets"></div></aside>
+    <div class="orb-wrap"><div class="orb"><div class="readout"><div class="hz"><b id="beatValue">10</b><small>Hz</small></div><div class="label" id="stateLabel">Alpha • Calm</div></div></div></div>
+    <aside class="right-panel"><div class="eyebrow">Carrier frequency</div><div class="dial-row"><strong id="carrierValue">200</strong><small>Hz</small></div><input id="carrier" type="range" min="120" max="420" value="200"><div class="freq-track"><div class="eyebrow">Intensity</div><div class="dial-row"><strong id="volumeValue">45</strong><small>%</small></div><input id="volume" type="range" min="0" max="70" value="45"></div></aside>
+  </main>
+  <footer><button class="play" id="play" aria-label="Play binaural tone"><svg class="play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg class="pause-icon" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button><div class="footer-copy"><strong id="footerState">Begin session</strong><span>Use headphones for effect</span></div></footer>
+</div>
+<script>
+const presets=[
+ {name:'Delta',beat:2,color:'#7957ff',label:'Deep Rest'}, {name:'Theta',beat:6,color:'#9e62e8',label:'Drift'},
+ {name:'Alpha',beat:10,color:'#ff7a59',label:'Calm'}, {name:'Beta',beat:18,color:'#ffc84a',label:'Focus'},
+ {name:'Gamma',beat:40,color:'#50d6c5',label:'Insight'}
+];
+let active=2, playing=false, audioCtx, leftOsc, rightOsc, gainL, gainR, master;
+const canvas=document.getElementById('field'), ctx=canvas.getContext('2d');
+const presetsEl=document.getElementById('presets');
+function renderPresets(){ presetsEl.innerHTML=''; presets.forEach((p,i)=>{ const b=document.createElement('button'); b.className='preset'+(i===active?' active':''); b.innerHTML=`<strong>${p.name}</strong><span>${p.beat} Hz</span>`; b.onclick=()=>selectPreset(i); presetsEl.appendChild(b); }); }
+function selectPreset(i){ active=i; const p=presets[i]; document.documentElement.style.setProperty('--accent',p.color); document.getElementById('beatValue').textContent=p.beat; document.getElementById('stateLabel').textContent=p.name+' • '+p.label; document.getElementById('footerState').textContent=p.label+' session'; renderPresets(); if(playing) updateTones(); }
+renderPresets();
+function initAudio(){ audioCtx=new(window.AudioContext||window.webkitAudioContext)(); master=audioCtx.createGain(); master.gain.value=.0001; master.connect(audioCtx.destination); gainL=audioCtx.createGain(); gainR=audioCtx.createGain(); gainL.gain.value=.5; gainR.gain.value=.5; const panL=audioCtx.createStereoPanner(),panR=audioCtx.createStereoPanner(); panL.pan.value=-1;panR.pan.value=1; leftOsc=audioCtx.createOscillator();rightOsc=audioCtx.createOscillator(); leftOsc.type='sine';rightOsc.type='sine'; leftOsc.connect(gainL).connect(panL).connect(master);rightOsc.connect(gainR).connect(panR).connect(master);leftOsc.start();rightOsc.start(); }
+function updateTones(){ if(!audioCtx)return; const carrier=+document.getElementById('carrier').value, beat=presets[active].beat; leftOsc.frequency.setTargetAtTime(carrier, audioCtx.currentTime,.08);rightOsc.frequency.setTargetAtTime(carrier+beat,audioCtx.currentTime,.08); }
+async function toggle(){ if(!audioCtx)initAudio(); if(audioCtx.state==='suspended')await audioCtx.resume(); playing=!playing; document.getElementById('shell').classList.toggle('playing',playing); document.getElementById('statusText').textContent=playing?'Session live':'System ready'; document.getElementById('footerState').textContent=playing?presets[active].label+' session':'Session paused'; if(playing){ updateTones(); master.gain.cancelScheduledValues(audioCtx.currentTime);master.gain.setTargetAtTime(+document.getElementById('volume').value/100*.16,audioCtx.currentTime,.12); }else master.gain.setTargetAtTime(.0001,audioCtx.currentTime,.08); }
+document.getElementById('play').onclick=toggle;
+document.getElementById('carrier').oninput=e=>{document.getElementById('carrierValue').textContent=e.target.value;if(playing)updateTones();};
+document.getElementById('volume').oninput=e=>{document.getElementById('volumeValue').textContent=e.target.value;if(playing)master.gain.setTargetAtTime(+e.target.value/100*.16,audioCtx.currentTime,.05);};
+window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();toggle();}if(e.key==='ArrowRight')selectPreset(Math.min(4,active+1));if(e.key==='ArrowLeft')selectPreset(Math.max(0,active-1));});
+function resize(){ canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px'; }addEventListener('resize',resize);resize();
+function draw(t){ const w=canvas.width,h=canvas.height; const p=presets[active], rgb=parseInt(p.color.slice(1),16), r=rgb>>16,g=(rgb>>8)&255,b=rgb&255; ctx.clearRect(0,0,w,h); ctx.fillStyle='#090c19';ctx.fillRect(0,0,w,h); const cx=w*.5,cy=h*.5, pulse=playing?1+Math.sin(t*.001*(p.beat/3))*0.018:1; const grd=ctx.createRadialGradient(cx,cy,20,cx,cy,Math.max(w,h)*.65);grd.addColorStop(0,`rgba(${r},${g},${b},.18)`);grd.addColorStop(.38,`rgba(${r*.55},${g*.55},${b*.55},.10)`);grd.addColorStop(1,'rgba(6,8,18,0)');ctx.fillStyle=grd;ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(cx,cy);ctx.rotate(t*.000025);ctx.globalAlpha=.12;ctx.strokeStyle=`rgb(${r},${g},${b})`;ctx.lineWidth=1*devicePixelRatio;for(let i=0;i<18;i++){ctx.beginPath();const rad=(Math.min(w,h)*(.22+i*.018))*pulse;ctx.ellipse(0,0,rad,rad*(.72+i*.012),i*.22,0,Math.PI*2);ctx.stroke();}ctx.restore();requestAnimationFrame(draw);}requestAnimationFrame(draw);
+</script>
+</body>
+</html>
